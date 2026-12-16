@@ -25,8 +25,8 @@ CM17Packet::CM17Packet(const uint8_t *buf)
 {
 	memcpy(m17.magic, buf, sizeof(SM17Frame));
 
-	destination.CodeIn(m17.lich.addr_dst);
-	source.CodeIn(m17.lich.addr_src);
+	destination.CodeIn(m17.lsd.addr_dst);
+	source.CodeIn(m17.lsd.addr_src);
 }
 
 const CCallsign &CM17Packet::GetDestCallsign() const
@@ -51,7 +51,7 @@ uint16_t CM17Packet::GetFrameNumber() const
 
 uint16_t CM17Packet::GetFrameType() const
 {
-	return ntohs(m17.lich.frametype);
+	return ntohs(m17.lsd.frametype);
 }
 
 const uint8_t *CM17Packet::GetPayload() const
@@ -59,9 +59,9 @@ const uint8_t *CM17Packet::GetPayload() const
 	return m17.payload;
 }
 
-const uint8_t *CM17Packet::GetNonce() const
+const uint8_t *CM17Packet::GetMeta() const
 {
-	return m17.lich.nonce;
+	return m17.lsd.meta;
 }
 
 void CM17Packet::SetPayload(const uint8_t *newpayload)

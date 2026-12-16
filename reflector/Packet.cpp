@@ -207,7 +207,7 @@ CPacket::CPacket(const CM17Packet &m17) : CPacket()
 	m_uiYsfPacketSubId = 0xFF;
 	m_uiYsfPacketFrameId = 0xFF;
 	m_uiNXDNPacketId = 0xFF;
-	m_eCodecIn = (0x6U == (0x6U & m17.GetFrameType())) ? ECodecType::c2_1600 : ECodecType::c2_3200;
+	m_eCodecIn = ECodecType::m17;
 	m_uiM17FrameNumber = 0xFFFFU & m17.GetFrameNumber();
 	m_bLastPacket = m17.IsLastPacket();
 }

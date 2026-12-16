@@ -99,20 +99,9 @@ CDvFramePacket::CDvFramePacket(const CM17Packet &m17) : CPacket(m17)
 	memset(m_TCPack.dmr, 0, 9);
 	memset(m_uiDvSync, 0, 7);
 	memcpy(m_TCPack.m17, m17.GetPayload(), 16);
-	memcpy(m_Nonce, m17.GetNonce(), 14);
+	memcpy(m_Nonce, m17.GetMeta(), 14);
 	memset(m_TCPack.p25, 0, 11);
-	switch (0x6U & m17.GetFrameType())
-	{
-		case 0x4U:
-			m_TCPack.codec_in = ECodecType::c2_3200;
-			break;
-		case 0x6U:
-			m_TCPack.codec_in = ECodecType::c2_1600;
-			break;
-		default:
-			m_TCPack.codec_in = ECodecType::none;
-			break;
-	}
+	m_TCPack.codec_in = ECodecType::m17;
 }
 
 // p25 constructor
@@ -207,8 +196,7 @@ const uint8_t *CDvFramePacket::GetCodecData(ECodecType type) const
 		return m_TCPack.dstar;
 	case ECodecType::dmr:
 		return m_TCPack.dmr;
-	case ECodecType::c2_1600:
-	case ECodecType::c2_3200:
+	case ECodecType::m17:
 		return m_TCPack.m17;
 	case ECodecType::p25:
 		return m_TCPack.p25;

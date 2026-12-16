@@ -37,8 +37,7 @@ CTranscoderPacket::CTranscoderPacket(const STCPacket &tcp) : dstar_set(false), d
 	case ECodecType::p25:
 		SetP25Data(tcp.p25);
 		break;
-	case ECodecType::c2_1600:
-	case ECodecType::c2_3200:
+	case ECodecType::m17:
 		SetM17Data(tcp.m17);
 		break;
 	default:

@@ -23,7 +23,7 @@
 #define TC2REF "TC2URFMod"
 #define REF2TC "URF2TC"
 
-enum class ECodecType : std::uint8_t { none = 0, dstar = 1, dmr = 2, c2_1600 = 3, c2_3200 = 4, p25 = 5 };
+enum class ECodecType : std::uint8_t { none = 0, dstar = 1, dmr = 2, m17 = 3, p25 = 4 };
 
 using STCPacket = struct tcpacket_tag {
 	CTimer rt_timer;

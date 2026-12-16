@@ -33,7 +33,7 @@ CUnixDgramReader::~CUnixDgramReader()
 	Close();
 }
 
-bool CUnixDgramReader::Open(const char *path)	// returns true on failure
+bool CUnixDgramReader::Open(const std::string &path)	// returns true on failure
 {
 	m_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
 	if (m_fd < 0)
@@ -45,15 +45,16 @@ bool CUnixDgramReader::Open(const char *path)	// returns true on failure
 
 	memset(&m_addr, 0, sizeof(m_addr));
 	m_addr.sun_family = AF_UNIX;
-	strncpy(m_addr.sun_path+1, path, sizeof(m_addr.sun_path)-2);
+	strncpy(m_addr.sun_path+1, path.c_str(), path.size());
 
-	int rval = bind(m_fd, (struct sockaddr *)&m_addr, sizeof(m_addr));
+	int rval = bind(m_fd, (struct sockaddr *)&m_addr, offsetof(sockaddr_un, sun_path)+path.size()+1);
 	if (rval < 0)
 	{
 		std::cerr << "bind() failed for " << path << ": " << strerror(errno) << std::endl;
 		Close();
 		return true;
 	}
+	m_path.assign(path);
 	return false;
 }
 
@@ -74,7 +75,7 @@ bool CUnixDgramReader::Receive(STCPacket *pack, unsigned timeout) const
 	auto rval = select(m_fd + 1, &FdSet, 0, 0, &tv);
 	if (rval <= 0) {
 		if (rval < 0) {
-			std::cerr << "select() error on transcoder socket: " << strerror(errno) << std::endl;
+			std::cerr << m_path << " select() error on transcoder socket: " << strerror(errno) << std::endl;
 		}
 		return false;
 	}
@@ -86,7 +87,7 @@ bool CUnixDgramReader::Read(STCPacket *pack) const
 {
 	auto len = read(m_fd, pack, sizeof(STCPacket));
 	if (len != sizeof(STCPacket)) {
-		std::cerr << "Received transcoder packet is wrong size: " << len << " but should be " << sizeof(STCPacket) << std::endl;
+		std::cerr << m_path << " received transcoder packet is wrong size: " << len << " but should be " << sizeof(STCPacket) << std::endl;
 		return false;
 	}
 
@@ -97,7 +98,7 @@ void CUnixDgramReader::Close()
 {
 	if (m_fd >= 0)
 	{
-		std::cout << "Closing unix socket '" << m_addr.sun_path+1 << "'" << std::endl;
+		std::cout << "Closing unix socket '" << m_path << "'" << std::endl;
 		close(m_fd);
 	}
 	m_fd = -1;
@@ -107,12 +108,13 @@ CUnixDgramWriter::CUnixDgramWriter() {}
 
 CUnixDgramWriter::~CUnixDgramWriter() {}
 
-void CUnixDgramWriter::SetUp(const char *path)	// returns true on failure
+void CUnixDgramWriter::SetUp(const std::string &path)	// returns true on failure
 {
 	// setup the socket address
 	memset(&addr, 0, sizeof(addr));
 	addr.sun_family = AF_UNIX;
-	strncpy(addr.sun_path+1, path, sizeof(addr.sun_path)-2);
+	strncpy(addr.sun_path+1, path.c_str(), path.size());
+	m_path.assign(path);
 }
 
 bool CUnixDgramWriter::Send(const STCPacket *pack) const
@@ -135,10 +137,10 @@ ssize_t CUnixDgramWriter::Write(const void *buf, ssize_t size) const
 		return -1;
 	}
 	// connect to the receiver
-	int rval = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
+	int rval = connect(fd, (struct sockaddr *)&addr, offsetof(sockaddr_un, sun_path)+m_path.size()+1);
 	if (rval < 0)
 	{
-		std::cerr << "connect() failed for " << addr.sun_path+1 << ": " << strerror(errno) << std::endl;
+		std::cerr << "connect() failed for " << m_path << ": " << strerror(errno) << std::endl;
 		close(fd);
 		return -1;
 	}
@@ -147,11 +149,11 @@ ssize_t CUnixDgramWriter::Write(const void *buf, ssize_t size) const
 	if (written != size) {
 		std::cerr << "write on " << addr.sun_path+1;
 		if (written < 0)
-			std::cerr << " returned error: " << strerror(errno) << std::endl;
+			std::cerr << m_path << " returned error: " << strerror(errno) << std::endl;
 		else if (written == 0)
-			std::cerr << " returned zero" << std::endl;
+			std::cerr << m_path << " returned zero" << std::endl;
 		else
-			std::cerr << " only wrote " << written << " bytes, should be " << size << std::endl;
+			std::cerr << m_path << " only wrote " << written << " bytes, should be " << size << std::endl;
 	}
 
 	close(fd);

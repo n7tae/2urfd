@@ -50,7 +50,7 @@ protected:
 	std::unordered_map<char, uint8_t[8]> data_store;
 	CUnixDgramReader reader;
 	CUnixDgramWriter writer;
-	std::unordered_map<char, std::unique_ptr<CCodec2>> c2_16, c2_32;
+	std::unordered_map<char, std::unique_ptr<CCodec2>> c2;
 	std::unique_ptr<CDVDevice> dstar_device, dmrsf_device;
 
 	CPacketQueue codec2_queue;

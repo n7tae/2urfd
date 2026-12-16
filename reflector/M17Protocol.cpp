@@ -257,7 +257,7 @@ void CM17Protocol::HandleQueue(void)
 					if ( !client->IsAMaster() && (client->GetReflectorModule() == module) )
 					{
 						// set the destination
-						client->GetCallsign().CodeOut(frame.lich.addr_dst);
+						client->GetCallsign().CodeOut(frame.lsd.addr_dst);
 						// set the crc
 						frame.crc = htons(m17crc.CalcCRC(frame.magic, sizeof(SM17Frame)-2));
 						// now send the packet
@@ -365,12 +365,10 @@ bool CM17Protocol::IsValidDvPacket(const CBuffer &Buffer, std::unique_ptr<CDvHea
 {
 	uint8_t tag[] = { 'M', '1', '7', ' ' };
 
-	if ( (Buffer.size() == sizeof(SM17Frame)) && (0 == Buffer.Compare(tag, sizeof(tag))) && (0x4U == (0x1CU & Buffer[19])) )
+	if ( (Buffer.size() == sizeof(SM17Frame)) && (0 == Buffer.Compare(tag, sizeof(tag))) && (0x5U == (0x1fu & Buffer[19])) )
 	// Buffer[19] is the low-order byte of the uint16_t frametype.
-	// the 0x1CU mask (00011100 binary) just lets us see:
-	// 1. the encryptions bytes (mask 0x18U) which must be zero, and
-	// 2. the msb of the 2-bit payload type (mask 0x4U) which must be set. This bit set means it's voice or voice+data.
-	// A masked result of 0x4U means the payload contains Codec2 voice data and there is no encryption.
+	// the 0x1fu mask (00011111 binary) just lets us see the encryptions bytes and the payload bytes.
+	// Only Codec2 3200 is supported with no encryption.
 	{
 		// Make the M17 header
 		CM17Packet m17(Buffer.data());
@@ -400,16 +398,13 @@ void CM17Protocol::EncodeKeepAlivePacket(CBuffer &Buffer)
 
 void CM17Protocol::EncodeM17Packet(SM17Frame &frame, const CDvHeaderPacket &Header, const CDvFramePacket *DvFrame, uint32_t iSeq) const
 {
-	ECodecType codec_in = Header.GetCodecIn();  // We'll need this
-
-
-	// do the lich structure first
-	// first, the src callsign (the lich.dest will be set in HandleQueue)
+	// do the lsd structure first
+	// first, the src callsign (the lsd.dest will be set in HandleQueue)
 	CCallsign from = Header.GetMyCallsign();
-	from.CodeOut(frame.lich.addr_src);
+	from.CodeOut(frame.lsd.addr_src);
 	// then the frame type, if the incoming frame is M17 1600, then it will be Voice+Data only, otherwise Voice-Only
-	frame.lich.frametype = htons((ECodecType::c2_1600==codec_in) ? 0x7U : 0x5U);
-	memcpy(frame.lich.nonce, DvFrame->GetNonce(), 14);
+	frame.lsd.frametype = htons(0x5U);
+	memcpy(frame.lsd.meta, DvFrame->GetMeta(), 14);
 
 	// now the main part of the packet
 	memcpy(frame.magic, "M17 ", 4);
@@ -418,7 +413,7 @@ void CM17Protocol::EncodeM17Packet(SM17Frame &frame, const CDvHeaderPacket &Head
 	if (DvFrame->IsLastPacket())
 		fn |= 0x8000U;
 	frame.framenumber = htons(fn);
-	memcpy(frame.payload, DvFrame->GetCodecData(ECodecType::c2_3200), 16);
+	memcpy(frame.payload, DvFrame->GetCodecData(ECodecType::m17), 16);
 	frame.streamid = Header.GetStreamId();	// no host<--->network byte swapping since we never do any math on this value
-	// the CRC will be set in HandleQueue, after lich.dest is set
+	// the CRC will be set in HandleQueue, after lsd.dest is set
 }

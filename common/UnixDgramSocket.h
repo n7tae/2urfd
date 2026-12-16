@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <string>
 #include <stdlib.h>
 #include <sys/un.h>
 
@@ -27,12 +28,13 @@ class CUnixDgramReader
 public:
 	CUnixDgramReader();
 	~CUnixDgramReader();
-	bool Open(const char *path);
+	bool Open(const std::string &path);
 	bool Read(STCPacket *pack) const;
 	bool Receive(STCPacket *pack, unsigned timeout) const;
 	void Close();
 private:
 	int m_fd;
+	std::string m_path;
 	struct sockaddr_un m_addr;
 };
 
@@ -41,10 +43,10 @@ class CUnixDgramWriter
 public:
 	CUnixDgramWriter();
 	~CUnixDgramWriter();
-	void SetUp(const char *path);
+	void SetUp(const std::string &path);
 	bool Send(const STCPacket *pack) const;
 private:
 	ssize_t Write(const void *buf, ssize_t size) const;
-
+	std::string m_path;
 	struct sockaddr_un addr;
 };

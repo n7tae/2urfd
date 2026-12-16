@@ -80,8 +80,7 @@ void CController::Stop()
 	dmrsf_device.reset();
 	for (const auto m : g_Conf.GetTCMods())
 	{
-		c2_16[m].reset();
-		c2_32[m].reset();
+		c2[m].reset();
 		p25vocoder[m].reset();
 	}
 }
@@ -135,8 +134,7 @@ bool CController::InitVocoders()
 	const std::string modules(g_Conf.GetTCMods());
 	for ( auto c : modules)
 	{
-		c2_16[c] = std::make_unique<CCodec2>(false);
-		c2_32[c] = std::make_unique<CCodec2>(true);
+		c2[c] = std::make_unique<CCodec2>();
 		p25vocoder[c] = std::make_unique<imbe_vocoder_impl>();
 	}
 
@@ -257,8 +255,7 @@ void CController::ReadReflectorThread()
 			case ECodecType::p25:
 				imbe_queue.push(packet);
 				break;
-			case ECodecType::c2_1600:
-			case ECodecType::c2_3200:
+			case ECodecType::m17:
 				codec2_queue.push(packet);
 				break;
 			default:
@@ -283,13 +280,13 @@ void CController::AudiotoCodec2(std::shared_ptr<CTranscoderPacket> packet)
 		// get the first half from the store
 		memcpy(m17data, data_store[packet->GetModule()], 8);
 		// and then calculate the second half
-		c2_32[m]->codec2_encode(m17data+8, packet->GetAudioSamples());
+		c2[m]->encode(m17data+8, packet->GetAudioSamples());
 		packet->SetM17Data(m17data);
 	}
 	else /* the packet is first */
 	{
 		// calculate the first half...
-		c2_32[m]->codec2_encode(m17data, packet->GetAudioSamples());
+		c2[m]->encode(m17data, packet->GetAudioSamples());
 		// and then copy the calculated data to the data_store
 		memcpy(data_store[packet->GetModule()], m17data, 8);
 		// set the m17_is_set flag if this is the last packet
@@ -306,47 +303,11 @@ void CController::AudiotoCodec2(std::shared_ptr<CTranscoderPacket> packet)
 // push the packet onto both the dstar and the dmr queue.
 void CController::Codec2toAudio(std::shared_ptr<CTranscoderPacket> packet)
 {
-	const auto m = packet->GetModule();
-
-	if (packet->IsSecond())
-	{
-		if (packet->GetCodecIn() == ECodecType::c2_1600)
-		{
-			// we've already calculated the audio in the previous packet
-			// copy the audio from local audio store
-			packet->SetAudioSamples(audio_store[m], false);
-		}
-		else /* codec_in is ECodecType::c2_3200 */
-		{
-			int16_t tmp[160];
-			// decode the second 8 data bytes
-			// and put it in the packet
-			c2_32[m]->codec2_decode(tmp, packet->GetM17Data()+8);
-			packet->SetAudioSamples(tmp, false);
-		}
-	}
-	else /* it's a "first packet" */
-	{
-		if (packet->GetCodecIn() == ECodecType::c2_1600)
-		{
-			// c2_1600 encodes 40 ms of audio, 320 points, so...
-			// we need some temporary audio storage for decoding c2_1600:
-			int16_t tmp[320];
-			// decode it into the temporary storage
-			c2_16[m]->codec2_decode(tmp, packet->GetM17Data()); // 8 bytes input produces 320 audio points
-			// move the first and second half
-			// the first half is for the packet
-			packet->SetAudioSamples(tmp, false);
-			// and the second half goes into the audio store
-			memcpy(audio_store[packet->GetModule()], &(tmp[160]), 320);
-		}
-		else /* codec_in is ECodecType::c2_3200 */
-		{
-			int16_t tmp[160];
-			c2_32[m]->codec2_decode(tmp, packet->GetM17Data());
-			packet->SetAudioSamples(tmp, false);
-		}
-	}
+	int16_t tmp[160];
+	// decode the second 8 data bytes
+	// and put it in the packet
+	c2[packet->GetModule()]->decode(tmp, packet->GetM17Data()+(packet->IsSecond() ? 8 : 0));
+	packet->SetAudioSamples(tmp, false);
 	// the only thing left is to encode the other codecs, so push the packet onto all the other queues
 	dstar_device->AddPacket(packet);
 	dmrsf_device->AddPacket(packet);
@@ -360,12 +321,12 @@ void CController::ProcessC2Thread()
 		auto packet = codec2_queue.pop();
 
 		const auto codecIn = packet->GetCodecIn();
-		if (codecIn == ECodecType::c2_1600 or codecIn == ECodecType::c2_3200)
+		if (codecIn == ECodecType::m17)
 				// this is an original M17 packet, so decode it to audio
 				// Codec2toAudio will send it on for AMBE processing
 				Codec2toAudio(packet);
 		else
-				// codec_in was AMBE, so we need to calculate the the M17 data
+				// codec_in was not M17, so we need to calculate the the M17 data
 				AudiotoCodec2(packet);
 	}
 	std::cout << "Codec2 process thread shut down" << std::endl;
@@ -469,9 +430,7 @@ void CController::Dump(const std::shared_ptr<CTranscoderPacket> p, const std::st
 		line << '*';
 	if (p->M17IsSet())
 		line << " M17";
-	if (ECodecType::c2_1600 == in)
-		line << "**";
-	else if (ECodecType::c2_3200 == in)
+	else if (ECodecType::m17 == in)
 		line << '*';
 	if (p->IsSecond())
 		line << " IsSecond";

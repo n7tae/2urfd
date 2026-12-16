@@ -70,7 +70,7 @@ public:
 	const uint8_t *GetCodecData(ECodecType) const;
 	const uint8_t *GetDvSync(void) const { return m_uiDvSync; }
 	const uint8_t *GetDvData(void) const { return m_uiDvData; }
-	const uint8_t *GetNonce(void)  const { return m_Nonce; }
+	const uint8_t *GetMeta(void)  const { return m_Nonce; }
 	const CCallsign &GetMyCallsign(void) const { return m_Callsign; }
 
 	// set
