@@ -133,7 +133,7 @@ ssize_t CUnixDgramWriter::Write(const void *buf, ssize_t size) const
 	int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
 	if (fd < 0)
 	{
-		std::cerr << "socket() failed for " << addr.sun_path+1 << ": " << strerror(errno) << std::endl;
+		std::cerr << "socket() failed for " << m_path << ": " << strerror(errno) << std::endl;
 		return -1;
 	}
 	// connect to the receiver
@@ -147,7 +147,7 @@ ssize_t CUnixDgramWriter::Write(const void *buf, ssize_t size) const
 
 	auto written = write(fd, buf, size);
 	if (written != size) {
-		std::cerr << "write on " << addr.sun_path+1;
+		std::cerr << "write on " << m_path;
 		if (written < 0)
 			std::cerr << m_path << " returned error: " << strerror(errno) << std::endl;
 		else if (written == 0)
